@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FaPlus, FaEdit, FaTrash, FaClock, FaUsers, FaCheckCircle, FaTimesCircle } from 'react-icons/fa'
+import { FaPlus, FaEdit, FaTrash, FaClock, FaUsers } from 'react-icons/fa'
 import { useAuth } from '../context/AuthContext'
 import { canPerformAction } from '../utils/permissions'
 
@@ -17,9 +17,7 @@ interface Facility {
 
 export default function Facilities() {
   const { user } = useAuth()
-  const [showForm, setShowForm] = useState(false)
-  const [selectedFacility, setSelectedFacility] = useState<Facility | null>(null)
-
+  
   const canCreate = canPerformAction('Facilities', 'CREATE', user?.role)
   const canModify = canPerformAction('Facilities', 'MODIFY', user?.role)
 

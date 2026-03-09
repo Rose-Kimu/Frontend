@@ -15,8 +15,7 @@ interface MembershipTier {
 
 export default function Memberships() {
   const { user } = useAuth()
-  const [selectedTier, setSelectedTier] = useState<string | null>(null)
-
+  
   const canCreate = canPerformAction('Memberships', 'CREATE', user?.role)
 
   const membershipTiers: MembershipTier[] = [

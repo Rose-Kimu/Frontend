@@ -1,12 +1,19 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import axios from 'axios'
 import { UserRole } from '../utils/permissions'
+import { LoginResponse, User as BackendUser } from '../types/backend'
 
-interface User {
-  id: string
-  email: string
-  name: string
-  role: UserRole
+// Configure Axios Base URL - centralized here or in a separate api.ts file
+export const API = axios.create({
+  baseURL: '/api', 
+})
+
+// Extend BackendUser if needed, or just use it. 
+// We ensure 'role' matches our permission system.
+// We omit 'role' from BackendUser to avoid conflict between backend and frontend role definitions
+interface User extends Omit<BackendUser, 'role'> {
+  role: UserRole 
 }
 
 interface AuthContextType {
@@ -33,42 +40,54 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     // Check if user is already logged in
     const storedUser = localStorage.getItem('user')
-    if (storedUser) {
+    const token = localStorage.getItem('token')
+    if (storedUser && token) {
       setUser(JSON.parse(storedUser))
+      API.defaults.headers.common['Authorization'] = `Bearer ${token}`
     }
   }, [])
 
   const login = async (email: string, password: string) => {
-    // TODO: Replace with actual API call
-    // Mock login - determine role based on email
-    let role: UserRole = 'Receptionist'
-    
-    if (email.includes('manager')) {
-      role = 'Manager'
-    } else if (email.includes('accountant')) {
-      role = 'Accountant'
-    } else if (email.includes('admin')) {
-      role = 'Admin'
-    } else if (email.includes('guest')) {
-      role = 'Guest'
-    }
-
-    const mockUser: User = {
-      id: '1',
-      email,
-      name: email.split('@')[0],
-      role,
-    }
-
-    setUser(mockUser)
-    localStorage.setItem('user', JSON.stringify(mockUser))
-    localStorage.setItem('token', 'dummy-token')
-    
-    // Redirect based on role
-    if (role === 'Guest') {
-      navigate('/guest/portal')
-    } else {
-      navigate('/dashboard')
+    try {
+      // Connect to the Real Backend Endpoint (Django requires trailing slash)
+      const response = await API.post<LoginResponse>('/auth/login/', { email, password })
+      
+      const { user: apiUser, token } = response.data
+      
+      if (response.data.success) {
+        // Cast the backend user to our frontend User interface
+        const authenticatedUser = apiUser as unknown as User 
+        
+        // 1. Save to State
+        setUser(authenticatedUser)
+        
+        // 2. Save to LocalStorage (Persist login)
+        localStorage.setItem('user', JSON.stringify(authenticatedUser))
+        localStorage.setItem('token', token)
+        
+        // 3. Set Token for future API requests
+        API.defaults.headers.common['Authorization'] = `Bearer ${token}`
+        
+        // 4. Redirect based on role
+        if (authenticatedUser.role === 'Guest') {
+           navigate('/guest/portal')
+        } else {
+           navigate('/dashboard')
+        }
+      }
+    } catch (error: any) {
+      console.error("Login Failed:", error)
+      if (error.response) {
+        // Server responded with a status code outside of 2xx range
+        alert(`Login failed: ${error.response.data.message || 'Invalid credentials'}`)
+      } else if (error.request) {
+        // Request was made but no response received
+        alert("Login failed: No response from server. Please ensure the Backend is running on port 8000.")
+      } else {
+        // Something else happened
+        alert(`Login failed: ${error.message}`)
+      }
+      throw error // Re-throw so the component knows it failed
     }
   }
 
@@ -76,6 +95,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setUser(null)
     localStorage.removeItem('user')
     localStorage.removeItem('token')
+    delete API.defaults.headers.common['Authorization']
     navigate('/login')
   }
 

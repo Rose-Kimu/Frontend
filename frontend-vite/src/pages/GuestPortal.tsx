@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FaBed, FaConciergeBell, FaUtensils, FaWifi, FaCreditCard, FaBroom, FaTshirt, FaFileInvoice } from 'react-icons/fa'
+import { FaConciergeBell, FaUtensils, FaWifi, FaCreditCard, FaBroom, FaTshirt, FaFileInvoice } from 'react-icons/fa'
 import PaymentModal, { PaymentData } from '../components/PaymentModal'
 import ReceiptModal from '../components/ReceiptModal'
 import RoomServiceModal from '../components/RoomServiceModal'

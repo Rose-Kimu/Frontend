@@ -15,8 +15,14 @@ export default function Login() {
     
     try {
       await login(email, password)
-    } catch (err) {
-      setError('Login failed. Please try again.')
+    } catch (err: any) {
+      // Error is already alerted by AuthContext, but we can also set it here if we want 
+      // to show it in the UI instead of just "Login failed"
+      if (err.response && err.response.data && err.response.data.message) {
+         setError(err.response.data.message)
+      } else {
+         setError('Login failed. Please checks your credentials or server connection.')
+      }
     }
   }
 

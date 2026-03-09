@@ -82,6 +82,15 @@ export const PERMISSIONS = {
   Audit: {
     LIST: ['Manager', 'Accountant', 'Admin'],
   },
+  Facilities: {
+    CREATE: ['Manager', 'Admin'],
+    MODIFY: ['Manager', 'Admin'],
+    LIST: ['Receptionist', 'Manager', 'Accountant', 'Admin'],
+  },
+  Memberships: {
+    CREATE: ['Manager', 'Admin'],
+    LIST: ['Receptionist', 'Manager', 'Accountant', 'Admin'],
+  },
 } as const
 
 export type PermissionModule = keyof typeof PERMISSIONS

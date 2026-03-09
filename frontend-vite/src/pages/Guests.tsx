@@ -22,7 +22,7 @@ export default function Guests() {
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
 
-  const canView = canPerformAction('Billing', 'VIEW', user?.role)
+  const canView = canPerformAction('Billing', 'LIST', user?.role)
 
   const guests: Guest[] = [
     {

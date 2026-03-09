@@ -1,4 +1,4 @@
-import { Outlet, useNavigate, Link, useLocation } from 'react-router-dom'
+import { Outlet, Link, useLocation } from 'react-router-dom'
 import { FaSignOutAlt, FaUser, FaBed } from 'react-icons/fa'
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'

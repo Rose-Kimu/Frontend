@@ -1,34 +1,161 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Input from '../components/Input'
 import Select from '../components/Select'
 import Button from '../components/Button'
-import { useAuth } from '../context/AuthContext'
+import { useAuth, API } from '../context/AuthContext'
 import { canPerformAction } from '../utils/permissions'
+
+interface Employee {
+  id: string
+  name: string
+  email: string
+  phone: string
+  position: string
+  department: string
+  status: string
+}
+
+interface Position {
+  id: string
+  name: string
+}
 
 export default function Employees() {
   const { user } = useAuth()
   const [showForm, setShowForm] = useState(false)
+  const [loading, setLoading] = useState(false)
+  
+  // Data State
+  const [employees, setEmployees] = useState<Employee[]>([])
+  const [positionOptions, setPositionOptions] = useState<{value: string, label: string}[]>([])
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
     email: '',
     phone: '',
-    position: 'Receptionist',
-    department: 'Front Desk',
+    position: '', // Stores ID now
+    department: 'Front Desk', // Department is not yet dynamic in backend logic shown, maybe safe to keep static or ignore
   })
 
+  // Permissions
   const canCreate = canPerformAction('Employees', 'CREATE', user?.role)
   const canModify = canPerformAction('Employees', 'MODIFY', user?.role)
   const canDelete = canPerformAction('Employees', 'DELETE', user?.role)
 
-  const positions = [
-    { value: 'Receptionist', label: 'Receptionist' },
-    { value: 'Manager', label: 'Manager' },
-    { value: 'Accountant', label: 'Accountant' },
-    { value: 'Housekeeper', label: 'Housekeeper' },
-    { value: 'Maintenance', label: 'Maintenance Staff' },
-    { value: 'Chef', label: 'Chef' },
-  ]
+  // Fetch Data on Load
+  useEffect(() => {
+    fetchEmployees()
+    fetchPositions()
+  }, [])
+
+  const fetchEmployees = async () => {
+    try {
+      const response = await API.get('/staff/')
+      // Map Response to Table Format
+      // Backend returns Standardized Response wrapping list
+      // Payload structure: { data: [ ... ], success: true }
+      const staffList = response.data.data || []
+      
+      const mappedEmployees = staffList.map((staff: any) => ({
+        id: staff.id,
+        name: `${staff.firstName} ${staff.lastName}`,
+        email: staff.email,
+        phone: staff.profile?.phoneNumber || 'N/A',
+        position: staff.profile?.position?.name || 'Unassigned',
+        department: 'General', // Backend doesn't have department yet
+        status: staff.status === 'ACTIVE' ? 'Active' : 'Inactive'
+      }))
+      setEmployees(mappedEmployees)
+    } catch (error) {
+      console.error("Failed to fetch employees", error)
+    }
+  }
+
+  const fetchPositions = async () => {
+    try {
+      const response = await API.get('/positions/')
+      // Assuming response.data is the list or { results: ... }
+      const positionsData = Array.isArray(response.data) ? response.data : response.data.results || []
+      
+      const options = positionsData.map((pos: Position) => ({
+        value: pos.id,
+        label: pos.name
+      }))
+      setPositionOptions(options)
+      
+      // Set default
+      if (options.length > 0) {
+        setFormData(prev => ({ ...prev, position: options[0].value }))
+      }
+    } catch (error) {
+      console.error("Failed to fetch positions", error)
+    }
+  }
+
+  const handleStatusToggle = async (id: string, currentStatus: string) => {
+    if (!canModify) {
+      alert("You don't have permission to modify status.")
+      return
+    }
+
+    const newStatus = currentStatus === 'Active' ? 'INACTIVE' : 'ACTIVE'
+    
+    try {
+      await API.patch(`/staff/${id}/`, { status: newStatus })
+      // Update local state smoothly
+      setEmployees(prev => prev.map(emp => 
+        emp.id === id 
+        ? { ...emp, status: newStatus === 'ACTIVE' ? 'Active' : 'Inactive' }
+        : emp
+      ))
+    } catch (error) {
+      console.error("Failed to update status", error)
+      alert("Failed to update status")
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      // Construct Payload for StaffCreateSerializer
+      const payload = {
+        user: {
+          first_name: formData.firstName,
+          last_name: formData.lastName,
+          email: formData.email,
+          password: "DefaultPassword123!" // Temporary default
+        },
+        profile: {
+          position_id: formData.position,
+          phone_number: formData.phone
+        },
+        schedules: [] // Required by backend
+      }
+
+      await API.post('/users/', payload) // UserCreateView endpoint
+      
+      alert('Employee added successfully!')
+      setShowForm(false)
+      fetchEmployees() // Refresh list
+      
+      // Reset Form
+      setFormData({ 
+        firstName: '', lastName: '', email: '', phone: '', 
+        position: positionOptions[0]?.value || '', 
+        department: 'Front Desk' 
+      })
+      
+    } catch (error: any) {
+      console.error("Create failed", error)
+      const msg = error.response?.data?.message || "Failed to create employee"
+      alert(msg)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const departments = [
     { value: 'Front Desk', label: 'Front Desk' },
@@ -38,20 +165,6 @@ export default function Employees() {
     { value: 'Management', label: 'Management' },
     { value: 'Accounting', label: 'Accounting' },
   ]
-
-  const employees = [
-    { id: '1', name: 'Maria Garcia', email: 'maria@hotel.com', phone: '555-0101', position: 'Receptionist', department: 'Front Desk', status: 'Active' },
-    { id: '2', name: 'John Smith', email: 'john@hotel.com', phone: '555-0102', position: 'Housekeeper', department: 'Housekeeping', status: 'Active' },
-    { id: '3', name: 'Sarah Johnson', email: 'sarah@hotel.com', phone: '555-0103', position: 'Manager', department: 'Management', status: 'Active' },
-    { id: '4', name: 'Mike Brown', email: 'mike@hotel.com', phone: '555-0104', position: 'Maintenance', department: 'Maintenance', status: 'On Leave' },
-  ]
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    alert('Employee added successfully!')
-    setShowForm(false)
-    setFormData({ firstName: '', lastName: '', email: '', phone: '', position: 'Receptionist', department: 'Front Desk' })
-  }
 
   return (
     <div className="space-y-6">
@@ -118,7 +231,7 @@ export default function Employees() {
                 label="Position *"
                 value={formData.position}
                 onChange={(e) => setFormData({...formData, position: e.target.value})}
-                options={positions}
+                options={positionOptions}
               />
               <Select
                 label="Department *"
@@ -156,11 +269,18 @@ export default function Employees() {
                 <td className="px-4 py-3 text-text-secondary">{employee.position}</td>
                 <td className="px-4 py-3 text-text-secondary">{employee.department}</td>
                 <td className="px-4 py-3">
-                  <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                    employee.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
-                  }`}>
+                  <button 
+                    onClick={() => handleStatusToggle(employee.id, employee.status)}
+                    disabled={!canModify}
+                    title={canModify ? "Click to toggle status" : "View only"}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
+                      employee.status === 'Active' 
+                        ? 'bg-green-100 text-green-800 hover:bg-green-200' 
+                        : 'bg-yellow-100 text-yellow-800 hover:bg-yellow-200'
+                    } ${canModify ? 'cursor-pointer' : 'cursor-default'}`}
+                  >
                     {employee.status}
-                  </span>
+                  </button>
                 </td>
                 {(canModify || canDelete) && (
                   <td className="px-4 py-3 text-right">
