@@ -5,7 +5,7 @@
 
 // --- ENUMS & CONSTANTS ---
 
-export type UserRole = 'Admin' | 'Manager' | 'Receptionist' | 'Guest' | 'staff';
+export type UserRole = 'Admin' | 'Manager' | 'Receptionist' | 'Housekeeper' | 'Chef' | 'Guest' | 'staff';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'DELETED' | 'SUSPENDED';
 
@@ -52,7 +52,7 @@ export interface User {
     firstName: string;
     lastName: string;
     name?: string; // Helper field returned by login
-    role?: UserRole; // Helper field returned by login
+    role?: UserRole | string; // Helper field returned by login, broadened for robust handling
     hotelId?: string; // Helper field returned by login
     status: UserStatus;
     profile?: Profile; // Nested profile data

@@ -56,26 +56,35 @@ export default function GuestLayout() {
               </button>
               
               <div className="relative">
-                <div
-                  className="flex items-center gap-2 cursor-pointer"
-                  onClick={() => setDropdownOpen(!dropdownOpen)}
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-gray-900 text-right">{user?.name || 'Guest'}</p>
-                    <p className="text-xs text-gray-500 text-right">Room 305</p>
+                {user ? (
+                  <div
+                    className="flex items-center gap-2 cursor-pointer"
+                    onClick={() => setDropdownOpen(!dropdownOpen)}
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-gray-900 text-right">{user.name}</p>
+                      <p className="text-xs text-gray-500 text-right">{user.email}</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-blue-600 text-white flex items-center justify-center text-sm font-bold">
+                      <FaUser />
+                    </div>
                   </div>
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-blue-600 text-white flex items-center justify-center text-sm font-bold">
-                    <FaUser />
-                  </div>
-                </div>
+                ) : (
+                  <Link 
+                    to="/login"
+                    className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-bold hover:bg-blue-700 transition"
+                  >
+                    Log In / Sign Up
+                  </Link>
+                )}
 
-                {dropdownOpen && (
+                {dropdownOpen && user && (
                   <div className="absolute right-0 mt-2 w-48 bg-white rounded-lg shadow-lg z-50 p-4 border border-gray-200">
                     <button
                       onClick={logout}
                       className="flex justify-between items-center text-gray-700 hover:text-primary cursor-pointer w-full text-sm"
                     >
-                      <span>Logout</span>
+                      <span className="font-semibold">Logout</span>
                       <FaSignOutAlt className="text-red-600" />
                     </button>
                   </div>

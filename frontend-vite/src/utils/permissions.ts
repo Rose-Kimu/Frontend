@@ -1,13 +1,20 @@
 // Role-Based Access Control (RBAC) Configuration
-// Based on client requirements: Receptionist, Manager, Accountant, Guest
+// Based on client requirements: Receptionist, Manager, Accountant, Guest, Housekeeper, Chef
 
-export type UserRole = 'Receptionist' | 'Manager' | 'Accountant' | 'Admin' | 'Guest'
+export type UserRole = 
+  | 'Receptionist' 
+  | 'Manager' 
+  | 'Accountant' 
+  | 'Admin' 
+  | 'Guest'
+  | 'Housekeeper'
+  | 'Chef'
 
 export type PermissionAction = 'CREATE' | 'LIST' | 'MODIFY' | 'DELETE' | 'VIEW_REPORTS' | 'APPROVE'
 
 export const PERMISSIONS = {
   Dashboard: {
-    LIST: ['Receptionist', 'Manager', 'Accountant', 'Admin'],
+    LIST: ['Receptionist', 'Manager', 'Accountant', 'Admin', 'Chef', 'Housekeeper'],
   },
   CheckIn: {
     CREATE: ['Receptionist', 'Manager', 'Admin'],
@@ -57,27 +64,31 @@ export const PERMISSIONS = {
     DELETE: ['Admin'],
   },
   Housekeeping: {
-    CREATE: ['Receptionist', 'Manager', 'Admin'],
-    LIST: ['Receptionist', 'Manager', 'Admin'],
-    MODIFY: ['Receptionist', 'Manager', 'Admin'],
+    CREATE: ['Receptionist', 'Manager', 'Admin', 'Housekeeper'],
+    LIST: ['Receptionist', 'Manager', 'Admin', 'Housekeeper'],
+    MODIFY: ['Receptionist', 'Manager', 'Admin', 'Housekeeper'],
   },
   Maintenance: {
-    CREATE: ['Receptionist', 'Manager', 'Admin'],
-    LIST: ['Receptionist', 'Manager', 'Admin'],
-    MODIFY: ['Manager', 'Admin'],
+    CREATE: ['Receptionist', 'Manager', 'Admin', 'Housekeeper'],
+    LIST: ['Receptionist', 'Manager', 'Admin', 'Housekeeper'],
+    MODIFY: ['Manager', 'Admin', 'Housekeeper'],
   },
   GuestPortal: {
     LIST: ['Guest'],
     CREATE: ['Guest'],
   },
   GuestServices: {
-    CREATE: ['Guest', 'Receptionist', 'Manager', 'Admin'],
-    LIST: ['Guest', 'Receptionist', 'Manager', 'Admin'],
+    CREATE: ['Guest', 'Receptionist', 'Manager', 'Admin', 'Chef', 'Housekeeper'],
+    LIST: ['Guest', 'Receptionist', 'Manager', 'Admin', 'Chef', 'Housekeeper'],
+  },
+  BookRoom: {
+    CREATE: ['Guest'],
+    LIST: ['Guest'],
   },
   Inventory: {
-    CREATE: ['Manager', 'Admin'],
-    LIST: ['Manager', 'Accountant', 'Admin'],
-    MODIFY: ['Manager', 'Admin'],
+    CREATE: ['Manager', 'Admin', 'Chef'],
+    LIST: ['Manager', 'Accountant', 'Admin', 'Chef'],
+    MODIFY: ['Manager', 'Admin', 'Chef'],
   },
   Audit: {
     LIST: ['Manager', 'Accountant', 'Admin'],
@@ -126,8 +137,9 @@ const ROUTE_TO_MODULE: Record<string, PermissionModule> = {
   '/employees': 'Employees',
   '/housekeeping': 'Housekeeping',
   '/maintenance': 'Maintenance',
-  '/guest-portal': 'GuestPortal',
+  '/guest/portal': 'GuestPortal',
   '/guest-services': 'GuestServices',
+  '/guest/book-room': 'BookRoom',
   '/inventory': 'Inventory',
   '/audit': 'Audit',
 }

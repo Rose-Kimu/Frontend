@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import Login from './pages/Login'
+import GuestRegister from './pages/GuestRegister'
 import Dashboard from './pages/Dashboard'
 import CheckIn from './pages/CheckIn'
 import CheckOut from './pages/CheckOut'
@@ -30,27 +31,14 @@ function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<GuestRegister />} />
           <Route path="/unauthorized" element={<Unauthorized />} />
           
           {/* Guest Portal Routes */}
           <Route path="/guest" element={<GuestLayout />}>
             <Route index element={<Navigate to="/guest/portal" replace />} />
-            <Route
-              path="portal"
-              element={
-                <ProtectedRoute>
-                  <GuestPortal />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="book-room"
-              element={
-                <ProtectedRoute>
-                  <BookRoom />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="portal" element={<GuestPortal />} />
+            <Route path="book-room" element={<BookRoom />} />
           </Route>
 
           {/* Staff Routes */}

@@ -34,6 +34,7 @@ export default function Employees() {
     lastName: '',
     email: '',
     phone: '',
+    password: '',
     position: '', // Stores ID now
     department: 'Front Desk', // Department is not yet dynamic in backend logic shown, maybe safe to keep static or ignore
   })
@@ -75,21 +76,37 @@ export default function Employees() {
   const fetchPositions = async () => {
     try {
       const response = await API.get('/positions/')
-      // Assuming response.data is the list or { results: ... }
-      const positionsData = Array.isArray(response.data) ? response.data : response.data.results || []
       
-      const options = positionsData.map((pos: Position) => ({
-        value: pos.id,
-        label: pos.name
-      }))
+      let positionsData: any[] = []
+      
+      // Strict check for different response formats
+      if (Array.isArray(response.data)) {
+        positionsData = response.data
+      } else if (response.data && Array.isArray(response.data.data)) {
+        positionsData = response.data.data
+      } else if (response.data && Array.isArray(response.data.results)) {
+        positionsData = response.data.results
+      }
+
+      console.log("Positions Raw:", positionsData)
+
+      const options = positionsData.map((pos: any) => ({
+        value: pos.id || pos.value, // Handle both formats
+        label: pos.name || pos.label
+      })).filter(opt => opt.value && opt.label) // Filter out invalid items
+
+      console.log("Positions Options:", options)
       setPositionOptions(options)
       
       // Set default
       if (options.length > 0) {
         setFormData(prev => ({ ...prev, position: options[0].value }))
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error("Failed to fetch positions", error)
+      if (error.response?.status === 401) {
+        alert("Session expired. Please log in again to view positions.")
+      }
     }
   }
 
@@ -126,7 +143,7 @@ export default function Employees() {
           first_name: formData.firstName,
           last_name: formData.lastName,
           email: formData.email,
-          password: "DefaultPassword123!" // Temporary default
+          password: formData.password || "Hotel123!" // Fallback if somehow empty, though required
         },
         profile: {
           position_id: formData.position,
@@ -137,13 +154,13 @@ export default function Employees() {
 
       await API.post('/users/', payload) // UserCreateView endpoint
       
-      alert('Employee added successfully!')
+      alert(`Employee added successfully!\n\nEmail: ${formData.email}\nPassword: ${formData.password}`)
       setShowForm(false)
       fetchEmployees() // Refresh list
       
       // Reset Form
       setFormData({ 
-        firstName: '', lastName: '', email: '', phone: '', 
+        firstName: '', lastName: '', email: '', phone: '', password: '',
         position: positionOptions[0]?.value || '', 
         department: 'Front Desk' 
       })
@@ -217,6 +234,14 @@ export default function Employees() {
                 value={formData.email}
                 onChange={(e) => setFormData({...formData, email: e.target.value})}
                 placeholder="employee@hotel.com"
+                required
+              />
+              <Input
+                label="Password *"
+                type="password"
+                value={formData.password}
+                onChange={(e) => setFormData({...formData, password: e.target.value})}
+                placeholder="Create a password"
                 required
               />
               <Input

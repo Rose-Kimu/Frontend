@@ -6,7 +6,8 @@ import { LoginResponse, User as BackendUser } from '../types/backend'
 
 // Configure Axios Base URL - centralized here or in a separate api.ts file
 export const API = axios.create({
-  baseURL: '/api', 
+  // Use absolute URL to avoid proxy issues, relying on CORS settings in backend
+  baseURL: 'http://127.0.0.1:8000/api', 
 })
 
 // Extend BackendUser if needed, or just use it. 
@@ -49,6 +50,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const login = async (email: string, password: string) => {
     try {
+      // Clear any existing auth headers before attempting login
+      delete API.defaults.headers.common['Authorization'];
+      
       // Connect to the Real Backend Endpoint (Django requires trailing slash)
       const response = await API.post<LoginResponse>('/auth/login/', { email, password })
       

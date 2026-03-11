@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import Input from '../components/Input'
 import Button from '../components/Button'
 import { useAuth } from '../context/AuthContext'
@@ -38,18 +39,6 @@ export default function Login() {
           </p>
         </div>
 
-        <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-sm font-semibold text-text-primary mb-2">Test Accounts:</p>
-          <div className="space-y-1 text-xs text-text-secondary">
-            <p>• <span className="font-semibold">receptionist@hotel.com</span> - Receptionist (Check-in/out, Reservations)</p>
-            <p>• <span className="font-semibold">manager@hotel.com</span> - Manager (Full access)</p>
-            <p>• <span className="font-semibold">accountant@hotel.com</span> - Accountant (Reports & Billing)</p>
-            <p>• <span className="font-semibold">admin@hotel.com</span> - Admin (Full access)</p>
-            <p>• <span className="font-semibold">guest@hotel.com</span> - Guest (Guest Portal)</p>
-            <p className="mt-2 italic">Password: any</p>
-          </div>
-        </div>
-
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="relative">
             <Input
@@ -80,12 +69,9 @@ export default function Login() {
           )}
 
           <div className="flex items-center justify-between text-sm font-medium text-primary">
-            <a href="#" className="hover:underline">
+            <Link to="/forgot-password" className="hover:underline">
               Forgot password?
-            </a>
-            <a href="#" className="hover:underline">
-              Guest portal
-            </a>
+            </Link>
           </div>
 
           <div className="mt-6">
@@ -93,6 +79,13 @@ export default function Login() {
               Sign in
             </Button>
           </div>
+
+          <p className="mt-4 text-center text-sm text-text-secondary">
+             Don't have an account?{' '}
+             <Link to="/register" className="font-semibold text-primary hover:underline">
+               Sign up
+             </Link>
+          </p>
         </form>
       </div>
     </div>
