@@ -30,7 +30,12 @@ export default function Login() {
   return (
     <div className="min-h-screen bg-white flex items-center justify-center px-4">
       <div className="w-full max-w-md">
-        <div className="mb-8">
+        <div className="mb-2">
+          <Link to="/guest/book-room" className="inline-flex items-center gap-1 text-sm text-text-secondary hover:text-primary font-medium">
+            ← Back to Browse Rooms
+          </Link>
+        </div>
+        <div className="mb-8 mt-4">
           <h1 className="text-text-primary font-extrabold text-4xl mb-2">
             Good to see you again.
           </h1>

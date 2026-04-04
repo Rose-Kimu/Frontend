@@ -42,9 +42,35 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // Check if user is already logged in
     const storedUser = localStorage.getItem('user')
     const token = localStorage.getItem('token')
+
     if (storedUser && token) {
-      setUser(JSON.parse(storedUser))
-      API.defaults.headers.common['Authorization'] = `Bearer ${token}`
+      try {
+        const parsed = JSON.parse(storedUser) as User
+
+        // Only hydrate if role is one of the known roles.
+        const validRoles: UserRole[] = [
+          'Receptionist',
+          'Manager',
+          'Accountant',
+          'Admin',
+          'Guest',
+          'Housekeeper',
+          'Chef',
+        ]
+
+        if (parsed && validRoles.includes(parsed.role)) {
+          setUser(parsed)
+          API.defaults.headers.common['Authorization'] = `Bearer ${token}`
+        } else {
+          // Stale or invalid user data – clear and force fresh login
+          localStorage.removeItem('user')
+          localStorage.removeItem('token')
+        }
+      } catch {
+        // Corrupted JSON – clear and force fresh login
+        localStorage.removeItem('user')
+        localStorage.removeItem('token')
+      }
     }
   }, [])
 

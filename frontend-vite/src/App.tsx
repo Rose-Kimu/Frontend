@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
-import { AuthProvider } from './context/AuthContext'
+import { AuthProvider, useAuth } from './context/AuthContext'
 import Login from './pages/Login'
 import GuestRegister from './pages/GuestRegister'
 import Dashboard from './pages/Dashboard'
@@ -25,6 +25,13 @@ import Layout from './components/Layout'
 import GuestLayout from './components/GuestLayout'
 import ProtectedRoute from './components/ProtectedRoute'
 
+// Redirect root based on auth state: logged-in staff → dashboard, everyone else → room browsing
+function HomeRedirect() {
+  const { isAuthenticated, user } = useAuth()
+  if (isAuthenticated && user?.role !== 'Guest') return <Navigate to="/dashboard" replace />
+  return <Navigate to="/guest/book-room" replace />
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -43,7 +50,7 @@ function App() {
 
           {/* Staff Routes */}
           <Route path="/" element={<Layout />}>
-            <Route index element={<Navigate to="/dashboard" replace />} />
+            <Route index element={<HomeRedirect />} />
             <Route
               path="dashboard"
               element={

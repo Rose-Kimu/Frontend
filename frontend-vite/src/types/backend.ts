@@ -5,7 +5,7 @@
 
 // --- ENUMS & CONSTANTS ---
 
-export type UserRole = 'Admin' | 'Manager' | 'Receptionist' | 'Housekeeper' | 'Chef' | 'Guest' | 'staff';
+export type UserRole = 'Admin' | 'Manager' | 'Receptionist' | 'Housekeeper' | 'Chef' | 'Guest' | 'Accountant';
 
 export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'DELETED' | 'SUSPENDED';
 

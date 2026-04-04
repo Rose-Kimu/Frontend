@@ -1,37 +1,72 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { FaFileInvoice, FaMoneyBillWave, FaCreditCard } from 'react-icons/fa'
 import { useAuth } from '../context/AuthContext'
+import { API } from '../context/AuthContext'
 import { canPerformAction } from '../utils/permissions'
+
+interface Payment {
+  id: string
+  transactionId: string
+  booking: string | null
+  membership: string | null
+  amount: string
+  currency: string
+  paymentMethod: string
+  status: string
+  createdAt: string
+  metadata?: any
+}
+
+const STATUS_COLORS: Record<string, string> = {
+  completed: 'bg-green-100 text-green-800',
+  pending: 'bg-yellow-100 text-yellow-800',
+  failed: 'bg-red-100 text-red-800',
+}
 
 export default function Billing() {
   const { user } = useAuth()
   const navigate = useNavigate()
+  const [payments, setPayments] = useState<Payment[]>([])
+  const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('all')
 
   const canModify = canPerformAction('Billing', 'MODIFY', user?.role)
 
-  const invoices = [
-    { id: 'INV-001', guestName: 'John Doe', roomNumber: '101', amount: 450, paid: 450, balance: 0, status: 'Paid', date: '2026-03-01' },
-    { id: 'INV-002', guestName: 'Jane Smith', roomNumber: '103', amount: 750, paid: 300, balance: 450, status: 'Partial', date: '2026-03-02' },
-    { id: 'INV-003', guestName: 'Bob Wilson', roomNumber: '205', amount: 320, paid: 0, balance: 320, status: 'Unpaid', date: '2026-03-02' },
-  ]
+  useEffect(() => {
+    API.get('/payments/').then(res => {
+      const data = Array.isArray(res.data) ? res.data : (res.data.results || res.data.data || [])
+      setPayments(data)
+    }).catch(console.error).finally(() => setLoading(false))
+  }, [])
+
+  const filtered = filter === 'all' ? payments : payments.filter(p => p.status === filter)
+
+  const totalRevenue = payments.filter(p => p.status === 'completed').reduce((s, p) => s + parseFloat(p.amount || '0'), 0)
+  const totalPending = payments.filter(p => p.status === 'pending').reduce((s, p) => s + parseFloat(p.amount || '0'), 0)
 
   const stats = [
-    { label: 'Total Revenue', value: '$1,520', icon: FaMoneyBillWave, color: 'text-green-600' },
-    { label: 'Outstanding', value: '$770', icon: FaCreditCard, color: 'text-yellow-600' },
-    { label: 'Invoices', value: '3', icon: FaFileInvoice, color: 'text-primary' },
+    { label: 'Total Revenue', value: `$${totalRevenue.toFixed(2)}`, icon: FaMoneyBillWave, color: 'text-green-600' },
+    { label: 'Pending', value: `$${totalPending.toFixed(2)}`, icon: FaCreditCard, color: 'text-yellow-600' },
+    { label: 'Transactions', value: payments.length, icon: FaFileInvoice, color: 'text-primary' },
   ]
 
-  const filteredInvoices = filter === 'all' ? invoices : invoices.filter(inv => inv.status.toLowerCase() === filter)
+  const getMethodLabel = (method: string) => {
+    const labels: Record<string, string> = {
+      cash: 'Cash',
+      mobile_money: 'Mobile Money',
+      bank_transfer: 'Bank Transfer',
+      card: 'Card',
+      flutterwave: 'Flutterwave',
+    }
+    return labels[method] || method
+  }
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-text-primary mb-1">Billing & Invoices</h1>
-        <p className="text-sm text-text-secondary">
-          Manage guest billing and payment records
-        </p>
+        <p className="text-sm text-text-secondary">Manage guest billing and payment records</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -51,7 +86,7 @@ export default function Billing() {
 
       <div className="rounded-xl border border-border p-6">
         <div className="flex flex-wrap gap-3 mb-6">
-          {['all', 'paid', 'partial', 'unpaid'].map((status) => (
+          {['all', 'completed', 'pending', 'failed'].map((status) => (
             <button
               key={status}
               onClick={() => setFilter(status)}
@@ -70,45 +105,48 @@ export default function Billing() {
           <table className="w-full text-sm">
             <thead className="bg-input-bg text-left">
               <tr>
-                <th className="px-4 py-3 font-semibold text-text-primary">Invoice #</th>
-                <th className="px-4 py-3 font-semibold text-text-primary">Guest</th>
-                <th className="px-4 py-3 font-semibold text-text-primary">Room</th>
+                <th className="px-4 py-3 font-semibold text-text-primary">Transaction ID</th>
+                <th className="px-4 py-3 font-semibold text-text-primary">Type</th>
                 <th className="px-4 py-3 font-semibold text-text-primary">Amount</th>
-                <th className="px-4 py-3 font-semibold text-text-primary">Paid</th>
-                <th className="px-4 py-3 font-semibold text-text-primary">Balance</th>
+                <th className="px-4 py-3 font-semibold text-text-primary">Currency</th>
+                <th className="px-4 py-3 font-semibold text-text-primary">Method</th>
                 <th className="px-4 py-3 font-semibold text-text-primary">Status</th>
                 <th className="px-4 py-3 font-semibold text-text-primary">Date</th>
                 {canModify && <th className="px-4 py-3 text-right font-semibold text-text-primary">Actions</th>}
               </tr>
             </thead>
             <tbody>
-              {filteredInvoices.map((invoice) => (
-                <tr key={invoice.id} className="border-t border-border">
-                  <td className="px-4 py-3 font-semibold text-primary">{invoice.id}</td>
-                  <td className="px-4 py-3 text-text-primary">{invoice.guestName}</td>
-                  <td className="px-4 py-3 text-text-secondary">{invoice.roomNumber}</td>
-                  <td className="px-4 py-3 text-text-primary font-semibold">${invoice.amount}</td>
-                  <td className="px-4 py-3 text-green-600 font-semibold">${invoice.paid}</td>
-                  <td className="px-4 py-3 text-red-600 font-semibold">${invoice.balance}</td>
+              {loading && (
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-text-secondary">Loading...</td></tr>
+              )}
+              {!loading && filtered.length === 0 && (
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-text-secondary">No payments found.</td></tr>
+              )}
+              {filtered.map((payment) => (
+                <tr key={payment.id} className="border-t border-border">
+                  <td className="px-4 py-3 font-semibold text-primary text-xs">{payment.transactionId || payment.id.slice(0, 8)}</td>
+                  <td className="px-4 py-3 text-text-secondary">
+                    {payment.booking ? 'Booking' : payment.membership ? 'Membership' : '—'}
+                  </td>
+                  <td className="px-4 py-3 text-text-primary font-semibold">${parseFloat(payment.amount).toFixed(2)}</td>
+                  <td className="px-4 py-3 text-text-secondary">{payment.currency}</td>
+                  <td className="px-4 py-3 text-text-secondary">{getMethodLabel(payment.paymentMethod)}</td>
                   <td className="px-4 py-3">
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                      invoice.status === 'Paid' ? 'bg-green-100 text-green-800' :
-                      invoice.status === 'Partial' ? 'bg-yellow-100 text-yellow-800' :
-                      'bg-red-100 text-red-800'
-                    }`}>
-                      {invoice.status}
+                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${STATUS_COLORS[payment.status] || 'bg-gray-100 text-gray-800'}`}>
+                      {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-text-secondary">{invoice.date}</td>
+                  <td className="px-4 py-3 text-text-secondary">{payment.createdAt?.slice(0, 10)}</td>
                   {canModify && (
                     <td className="px-4 py-3 text-right">
-                      <button 
-                        onClick={() => navigate(`/folio/${invoice.id}`)}
-                        className="text-primary hover:underline mr-3 text-sm font-medium"
-                      >
-                        View Folio
-                      </button>
-                      <button className="text-primary hover:underline text-sm font-medium">Print</button>
+                      {payment.booking && (
+                        <button
+                          onClick={() => navigate(`/folio/${payment.booking}`)}
+                          className="text-primary hover:underline mr-3 text-sm font-medium"
+                        >
+                          View Folio
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>

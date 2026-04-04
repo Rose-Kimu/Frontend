@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Input from '../components/Input'
-import Select from '../components/Select'
 import Button from '../components/Button'
 import { API } from '../context/AuthContext'
 
@@ -11,9 +10,7 @@ export default function GuestRegister() {
     firstName: '',
     lastName: '',
     email: '',
-    phone: '', 
-    idType: 'passport',
-    idNumber: ''
+    phone: '',
   })
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -31,8 +28,6 @@ export default function GuestRegister() {
         first_name: formData.firstName,
         last_name: formData.lastName,
         phone_number: formData.phone,
-        identification_type: formData.idType,
-        identification_number: formData.idNumber
       }
       
       await API.post('/auth/register/', payload)
@@ -130,29 +125,6 @@ export default function GuestRegister() {
             placeholder="+250 788 000 000"
             required
           />
-
-            <div className="grid grid-cols-3 gap-4">
-            <div className="col-span-1">
-                <Select
-                  label="ID Type"
-                  value={formData.idType}
-                  onChange={(e) => setFormData({...formData, idType: e.target.value})}
-                  options={[
-                      { value: 'passport', label: 'Passport' },
-                      { value: 'id_card', label: 'National ID' }
-                  ]}
-                />
-            </div>
-            <div className="col-span-2">
-                <Input
-                label="ID / Passport Number"
-                value={formData.idNumber}
-                onChange={(e) => setFormData({...formData, idNumber: e.target.value})}
-                placeholder="X0000000"
-                required
-                />
-            </div>
-            </div>
 
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
