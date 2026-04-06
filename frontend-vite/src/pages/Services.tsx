@@ -50,6 +50,12 @@ export default function Services() {
   ]
 
   const [roomMap, setRoomMap] = useState<Record<string, string>>({})
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null)
+
+  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ message, type })
+    setTimeout(() => setToast(null), 4000)
+  }
 
   const fetchServices = async () => {
     try {
@@ -86,12 +92,12 @@ export default function Services() {
         status: 'pending',
         urgency: 'medium',
       })
-      alert('Service added successfully!')
+      showToast('Service added successfully!')
       setShowForm(false)
       setFormData({ roomId: '', serviceType: 'room_service', description: '', amount: '' })
       fetchServices()
     } catch (err: any) {
-      alert('Failed to add service.')
+      showToast('Failed to add service.', 'error')
     } finally {
       setSubmitting(false)
     }
@@ -101,8 +107,9 @@ export default function Services() {
     try {
       await API.post(`/services/${serviceId}/mark_completed/`)
       fetchServices()
+      showToast('Service marked as completed!')
     } catch {
-      alert('Failed to mark as completed.')
+      showToast('Failed to mark as completed.', 'error')
     }
   }
 
@@ -119,6 +126,19 @@ export default function Services() {
 
   return (
     <div className="space-y-6">
+      {/* Toast Notification */}
+      {toast && (
+        <div className={`fixed top-6 right-6 z-50 flex items-start gap-3 px-5 py-4 rounded-xl shadow-lg border max-w-sm w-full
+          ${toast.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-green-50 border-green-200 text-green-800'}`}>
+          <div className={`mt-0.5 flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-white text-xs font-bold
+            ${toast.type === 'error' ? 'bg-red-500' : 'bg-green-500'}`}>
+            {toast.type === 'error' ? '✕' : '✓'}
+          </div>
+          <p className="text-sm font-medium">{toast.message}</p>
+          <button onClick={() => setToast(null)} className="ml-auto text-gray-400 hover:text-gray-600 text-lg leading-none">&times;</button>
+        </div>
+      )}
+
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-2xl font-bold text-text-primary mb-1">Room Services</h1>

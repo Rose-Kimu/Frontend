@@ -46,9 +46,6 @@ export default function BookRoom() {
   const [guestEmail, setGuestEmail] = useState('')
   const [guestFirstName, setGuestFirstName] = useState('')
   const [guestLastName, setGuestLastName] = useState('')
-  const [guestIdType, setGuestIdType] = useState('passport')
-  const [guestIdNumber, setGuestIdNumber] = useState('')
-
   const [step, setStep] = useState<'details' | 'confirm' | 'done'>('details')
   const [submitting, setSubmitting] = useState(false)
   const [confirmed, setConfirmed] = useState<any>(null)
@@ -100,7 +97,6 @@ export default function BookRoom() {
       if (!guestFirstName.trim()) { alert('Please enter your first name.'); return }
       if (!guestLastName.trim()) { alert('Please enter your last name.'); return }
       if (!guestEmail.trim()) { alert('Please enter your email.'); return }
-      if (!guestIdNumber.trim()) { alert('Please enter your ID / passport number.'); return }
     }
     if (!guestPhone.trim()) { alert('Please enter your phone number.'); return }
     setStep('confirm')
@@ -121,8 +117,6 @@ export default function BookRoom() {
           last_name: guestLastName,
           email: guestEmail,
           phone_number: guestPhone,
-          identification_type: guestIdType,
-          identification_number: guestIdNumber,
         })
         authToken = regRes.data.token
         finalName = `${guestFirstName} ${guestLastName}`
@@ -172,7 +166,6 @@ export default function BookRoom() {
     setStep('details')
     setGuestName(''); setGuestPhone(''); setGuestEmail('')
     setGuestFirstName(''); setGuestLastName('')
-    setGuestIdType('passport'); setGuestIdNumber('')
     setConfirmed(null)
   }
 
@@ -366,22 +359,6 @@ export default function BookRoom() {
                         <input value={guestLastName} onChange={e => setGuestLastName(e.target.value)}
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-primary"
                           placeholder="Doe" />
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">ID Type *</label>
-                        <select value={guestIdType} onChange={e => setGuestIdType(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-primary">
-                          <option value="passport">Passport</option>
-                          <option value="id_card">ID Card</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">ID Number *</label>
-                        <input value={guestIdNumber} onChange={e => setGuestIdNumber(e.target.value)}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:border-primary"
-                          placeholder="e.g. AB123456" />
                       </div>
                     </div>
                   </>
