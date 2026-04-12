@@ -39,9 +39,10 @@ export default function GuestPortal() {
         API.get('/services/'),
       ])
       const bookingList = Array.isArray(bookingsRes.data) ? bookingsRes.data : (bookingsRes.data.results || bookingsRes.data.data || [])
-      // Guest's own bookings — prefer checked_in, then confirmed, then latest
+      // Priority: checked_in > approved > pending > latest
       const active = bookingList.find((b: any) => b.status === 'checked_in')
-        || bookingList.find((b: any) => b.status === 'confirmed')
+        || bookingList.find((b: any) => b.status === 'approved')
+        || bookingList.find((b: any) => b.status === 'pending')
         || bookingList[0]
       setBooking(active || null)
 
@@ -247,6 +248,40 @@ export default function GuestPortal() {
       {!booking && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
           <p className="text-yellow-800 text-sm">No active booking found. Please contact the front desk.</p>
+        </div>
+      )}
+
+      {/* Reservation status banner */}
+      {booking?.status === 'pending' && (
+        <div className="flex items-start gap-3 p-4 bg-yellow-50 border border-yellow-200 rounded-xl">
+          <div className="w-2 h-2 mt-1.5 rounded-full bg-yellow-500 flex-shrink-0" />
+          <div>
+            <p className="font-semibold text-yellow-800 text-sm">Reservation under review</p>
+            <p className="text-xs text-yellow-700 mt-0.5">
+              Expected check-in: <strong>{booking.checkInDate}</strong> &nbsp;·&nbsp;
+              Expected check-out: <strong>{booking.checkOutDate}</strong>
+              &nbsp;·&nbsp; Ref: <span className="font-mono">{booking.bookingReference}</span>
+            </p>
+          </div>
+        </div>
+      )}
+      {booking?.status === 'approved' && (
+        <div className="flex items-start gap-3 p-4 bg-green-50 border border-green-200 rounded-xl">
+          <div className="w-2 h-2 mt-1.5 rounded-full bg-green-500 flex-shrink-0" />
+          <div>
+            <p className="font-semibold text-green-800 text-sm">Reservation approved — yet to check in</p>
+            <p className="text-xs text-green-700 mt-0.5">
+              Expected check-in: <strong>{booking.checkInDate}</strong> &nbsp;·&nbsp;
+              Expected check-out: <strong>{booking.checkOutDate}</strong>
+              &nbsp;·&nbsp; Room: <strong>{booking.roomDetails?.roomNumber || '—'}</strong>
+            </p>
+          </div>
+        </div>
+      )}
+      {booking?.status === 'rejected' && (
+        <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-xl">
+          <div className="w-2 h-2 mt-1.5 rounded-full bg-red-500 flex-shrink-0" />
+          <p className="text-sm text-red-800 font-medium">Your reservation was not approved. Please contact reception for details.</p>
         </div>
       )}
 
@@ -457,16 +492,20 @@ export default function GuestPortal() {
                 Pay your balance and check out, or view your current receipt.
               </p>
               <div className="flex gap-3">
-                {booking?.status === 'checked_in' || booking?.status === 'confirmed' ? (
+                {booking?.status === 'checked_in' ? (
                   <button
                     onClick={() => setCheckoutStep('preview')}
                     className="px-6 py-2.5 bg-primary text-white rounded-lg text-sm font-semibold hover:opacity-90"
                   >
                     Pay &amp; Check Out
                   </button>
-                ) : (
+                ) : booking?.status === 'checked_out' ? (
                   <span className="px-6 py-2.5 bg-gray-100 text-gray-500 rounded-lg text-sm font-semibold">
-                    Checked Out
+                    Stay Completed
+                  </span>
+                ) : (
+                  <span className="px-6 py-2.5 bg-yellow-100 text-yellow-700 rounded-lg text-sm font-semibold">
+                    Check-out available after check-in
                   </span>
                 )}
                 <button

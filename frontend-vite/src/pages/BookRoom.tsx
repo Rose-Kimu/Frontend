@@ -11,8 +11,9 @@ interface Room {
   id: string
   roomNumber: string
   status: string
-  isActive: boolean
   floor: string
+  availability?: string        // 'available' | 'available_depending_on_dates'
+  availabilityLabel?: string
   roomTypeDetails: {
     id: string
     name: string
@@ -50,14 +51,23 @@ export default function BookRoom() {
   const [submitting, setSubmitting] = useState(false)
   const [confirmed, setConfirmed] = useState<any>(null)
 
-  useEffect(() => {
-    // Rooms are public — no token needed
-    PUBLIC.get('/rooms/').then(res => {
-      const data = Array.isArray(res.data) ? res.data : (res.data.results || res.data.data || [])
+  const fetchRooms = (checkInDate = '', checkOutDate = '') => {
+    setLoading(true)
+    let url = '/rooms/available/'
+    if (checkInDate && checkOutDate) {
+      url += `?check_in=${checkInDate}&check_out=${checkOutDate}`
+    }
+    PUBLIC.get(url).then(res => {
+      // With dates the response is { available_rooms: [...] }; without dates it's a plain array
+      const data = Array.isArray(res.data)
+        ? res.data
+        : (res.data.available_rooms || res.data.results || res.data.data || [])
       setRooms(data)
     }).catch(console.error).finally(() => setLoading(false))
+  }
 
-    // Pre-fill if already logged in
+  useEffect(() => {
+    fetchRooms()
     if (user) {
       setGuestName(user.name || '')
       setGuestEmail(user.email || '')
@@ -67,8 +77,7 @@ export default function BookRoom() {
   const roomTypes = [...new Set(rooms.map(r => r.roomTypeDetails?.name).filter(Boolean))] as string[]
 
   const filteredRooms = rooms.filter(r => {
-    if (r.status !== 'available') return false
-    if (!r.isActive) return false
+    if (r.status !== 'active') return false
     if (roomTypeFilter !== 'all' && r.roomTypeDetails?.name !== roomTypeFilter) return false
     if (r.roomTypeDetails && r.roomTypeDetails.capacity < guests) return false
     return true
@@ -147,7 +156,8 @@ export default function BookRoom() {
 
       setConfirmed({ ...bookingRes.data, guestEmail: finalEmail })
       setStep('done')
-      setRooms(prev => prev.map(r => r.id === selectedRoom.id ? { ...r, status: 'reserved' } : r))
+      // Re-fetch so availability reflects the new pending reservation
+      fetchRooms(checkIn, checkOut)
     } catch (err: any) {
       const msg = err.response?.data?.email?.[0]
         || err.response?.data?.nonFieldErrors?.[0]
@@ -208,7 +218,9 @@ export default function BookRoom() {
               </select>
             </div>
             <div className="flex items-end">
-              <button className="w-full px-6 py-3 bg-primary text-white rounded-lg font-semibold hover:opacity-90 flex items-center justify-center gap-2">
+              <button
+                onClick={() => fetchRooms(checkIn, checkOut)}
+                className="w-full px-6 py-3 bg-primary text-white rounded-lg font-semibold hover:opacity-90 flex items-center justify-center gap-2">
                 <FaSearch /> Search
               </button>
             </div>
@@ -233,7 +245,13 @@ export default function BookRoom() {
               <div key={room.id} className="bg-white rounded-lg border border-gray-200 overflow-hidden hover:shadow-lg transition-shadow">
                 <div className="h-48 bg-gradient-to-br from-blue-400 to-blue-600 relative">
                   <div className="absolute top-3 right-3">
-                    <span className="px-3 py-1 bg-green-500 text-white text-xs font-semibold rounded-full">Available</span>
+                    {room.availability === 'available_depending_on_dates' && !checkIn ? (
+                      <span className="px-3 py-1 bg-amber-500 text-white text-xs font-semibold rounded-full">
+                        {room.availabilityLabel || 'Available depending on dates'}
+                      </span>
+                    ) : (
+                      <span className="px-3 py-1 bg-green-500 text-white text-xs font-semibold rounded-full">Available</span>
+                    )}
                   </div>
                   <div className="absolute inset-0 flex items-center justify-center">
                     <FaBed className="text-white text-6xl opacity-20" />
@@ -457,15 +475,18 @@ export default function BookRoom() {
                   </svg>
                 </div>
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">You're all set!</h3>
+                  <h3 className="text-xl font-bold text-gray-900 mb-2">Reservation Submitted!</h3>
                   <p className="text-sm text-gray-600">
                     Booking reference: <strong className="text-primary">{confirmed.bookingReference}</strong>
                   </p>
                   <p className="text-sm text-gray-600 mt-1">
                     Room <strong>{confirmed.roomDetails?.roomNumber}</strong> · {checkIn} → {checkOut}
                   </p>
+                  <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
+                    <strong>Reservation under review.</strong> You will be notified once it is approved by our team.
+                  </div>
                   {!isAuthenticated && (
-                    <div className="mt-4 p-3 bg-blue-50 rounded-lg text-sm text-blue-800">
+                    <div className="mt-3 p-3 bg-blue-50 rounded-lg text-sm text-blue-800">
                       We've created an account for you. Check <strong>{confirmed.guestEmail}</strong> for your login credentials.
                     </div>
                   )}

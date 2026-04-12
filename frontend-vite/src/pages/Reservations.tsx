@@ -13,28 +13,32 @@ interface Booking {
   checkInDate: string
   checkOutDate: string
   status: string
+  statusLabel: string
   totalAmount: string
 }
 
 interface Room {
   id: string
   roomNumber: string
+  status: string
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  pending: 'bg-gray-100 text-gray-800',
-  confirmed: 'bg-yellow-100 text-yellow-800',
-  checked_in: 'bg-green-100 text-green-800',
-  checked_out: 'bg-blue-100 text-blue-800',
-  cancelled: 'bg-red-100 text-red-800',
+  pending: 'bg-yellow-100 text-yellow-800',
+  approved: 'bg-green-100 text-green-800',
+  rejected: 'bg-red-100 text-red-800',
+  cancelled: 'bg-gray-100 text-gray-600',
+  checked_in: 'bg-blue-100 text-blue-800',
+  checked_out: 'bg-purple-100 text-purple-800',
 }
 
 const STATUS_DISPLAY: Record<string, string> = {
   pending: 'Pending',
-  confirmed: 'Confirmed',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  cancelled: 'Cancelled',
   checked_in: 'Checked In',
   checked_out: 'Checked Out',
-  cancelled: 'Cancelled',
 }
 
 export default function Reservations() {
@@ -44,6 +48,7 @@ export default function Reservations() {
   const [rooms, setRooms] = useState<Room[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     guestName: '',
     phone: '',
@@ -57,6 +62,7 @@ export default function Reservations() {
   const canCreate = canPerformAction('Reservations', 'CREATE', user?.role)
   const canModify = canPerformAction('Reservations', 'MODIFY', user?.role)
   const canDelete = canPerformAction('Reservations', 'DELETE', user?.role)
+  const isStaff = user?.role === 'Admin' || user?.role === 'Manager' || user?.role === 'Receptionist'
 
   const fetchBookings = async () => {
     try {
@@ -72,8 +78,9 @@ export default function Reservations() {
 
   useEffect(() => {
     fetchBookings()
-    API.get('/rooms/').then(res => {
-      const data = Array.isArray(res.data) ? res.data : (res.data.results || res.data.data || [])
+    // Load only active rooms for the room picker
+    API.get('/rooms/available/').then(res => {
+      const data = Array.isArray(res.data) ? res.data : (res.data.available_rooms || res.data.results || res.data.data || [])
       setRooms(data)
     }).catch(console.error)
   }, [])
@@ -96,7 +103,7 @@ export default function Reservations() {
         total_amount: 0,
         currency: 'USD',
       })
-      alert('Reservation created successfully!')
+      alert('Reservation created — status: Pending (awaiting admin approval)')
       setShowForm(false)
       setFormData({ guestName: '', phone: '', email: '', roomId: '', arrivalDate: '', departureDate: '', guestsCount: '1' })
       fetchBookings()
@@ -105,6 +112,31 @@ export default function Reservations() {
       alert(`Error: ${msg}`)
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleApprove = async (bookingId: string) => {
+    setActionLoading(bookingId + '_approve')
+    try {
+      await API.post(`/bookings/${bookingId}/approve/`)
+      fetchBookings()
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to approve reservation.')
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const handleReject = async (bookingId: string) => {
+    if (!confirm('Reject this reservation?')) return
+    setActionLoading(bookingId + '_reject')
+    try {
+      await API.post(`/bookings/${bookingId}/reject/`)
+      fetchBookings()
+    } catch (err: any) {
+      alert(err.response?.data?.error || 'Failed to reject reservation.')
+    } finally {
+      setActionLoading(null)
     }
   }
 
@@ -178,7 +210,7 @@ export default function Reservations() {
                   required
                 >
                   <option value="">Select a room</option>
-                  {rooms.filter(r => (r as any).status === 'available').map(r => (
+                  {rooms.map(r => (
                     <option key={r.id} value={r.id}>Room {r.roomNumber}</option>
                   ))}
                 </select>
@@ -224,7 +256,7 @@ export default function Reservations() {
               <th className="px-4 py-3 font-semibold text-text-primary">Arrival</th>
               <th className="px-4 py-3 font-semibold text-text-primary">Departure</th>
               <th className="px-4 py-3 font-semibold text-text-primary">Status</th>
-              {(canModify || canDelete) && (
+              {(canModify || canDelete || isStaff) && (
                 <th className="px-4 py-3 text-right font-semibold text-text-primary">Actions</th>
               )}
             </tr>
@@ -237,7 +269,7 @@ export default function Reservations() {
               <tr><td colSpan={7} className="px-4 py-8 text-center text-text-secondary">No reservations found.</td></tr>
             )}
             {bookings.map((booking) => (
-              <tr key={booking.id} className="border-t border-border">
+              <tr key={booking.id} className="border-t border-border hover:bg-gray-50">
                 <td className="px-4 py-3 font-semibold text-primary text-xs">{booking.bookingReference}</td>
                 <td className="px-4 py-3 text-text-primary">{booking.guestInfo?.name || '—'}</td>
                 <td className="px-4 py-3 text-text-secondary">{booking.roomDetails?.roomNumber || '—'}</td>
@@ -248,16 +280,38 @@ export default function Reservations() {
                     {STATUS_DISPLAY[booking.status] || booking.status}
                   </span>
                 </td>
-                {(canModify || canDelete) && (
-                  <td className="px-4 py-3 text-right space-x-2">
-                    {canDelete && booking.status !== 'cancelled' && booking.status !== 'checked_out' && (
-                      <button
-                        onClick={() => handleCancel(booking.id)}
-                        className="text-red-600 hover:underline text-sm font-medium"
-                      >
-                        Cancel
-                      </button>
-                    )}
+                {(canModify || canDelete || isStaff) && (
+                  <td className="px-4 py-3 text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {/* Approve / Reject — staff only, pending reservations only */}
+                      {isStaff && booking.status === 'pending' && (
+                        <>
+                          <button
+                            onClick={() => handleApprove(booking.id)}
+                            disabled={actionLoading === booking.id + '_approve'}
+                            className="px-3 py-1 bg-green-600 text-white rounded text-xs font-semibold hover:bg-green-700 disabled:opacity-50"
+                          >
+                            {actionLoading === booking.id + '_approve' ? '...' : 'Approve'}
+                          </button>
+                          <button
+                            onClick={() => handleReject(booking.id)}
+                            disabled={actionLoading === booking.id + '_reject'}
+                            className="px-3 py-1 bg-red-600 text-white rounded text-xs font-semibold hover:bg-red-700 disabled:opacity-50"
+                          >
+                            {actionLoading === booking.id + '_reject' ? '...' : 'Reject'}
+                          </button>
+                        </>
+                      )}
+                      {/* Cancel — staff or guest, only on pending/approved */}
+                      {canDelete && (booking.status === 'pending' || booking.status === 'approved') && (
+                        <button
+                          onClick={() => handleCancel(booking.id)}
+                          className="text-red-600 hover:underline text-xs font-medium"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>

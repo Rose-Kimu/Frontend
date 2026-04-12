@@ -21,6 +21,7 @@ interface Booking {
   totalAmount: string
   amountPaid: string
   status: string
+  statusLabel: string
 }
 
 const paymentMethods = [
@@ -31,14 +32,17 @@ const paymentMethods = [
 ]
 
 export default function CheckIn() {
-  const [tab, setTab] = useState<'reserved' | 'walkin'>('reserved')
+  const [tab, setTab] = useState<'approved' | 'walkin'>('approved')
 
-  // Reserved bookings
-  const [reservedBookings, setReservedBookings] = useState<Booking[]>([])
-  const [loadingReserved, setLoadingReserved] = useState(true)
+  // Approved bookings ready for check-in
+  const [approvedBookings, setApprovedBookings] = useState<Booking[]>([])
+  const [loadingApproved, setLoadingApproved] = useState(true)
   const [checkingInId, setCheckingInId] = useState<string | null>(null)
   const [advancePayments, setAdvancePayments] = useState<Record<string, string>>({})
   const [paymentMethodMap, setPaymentMethodMap] = useState<Record<string, string>>({})
+  // ID details per booking
+  const [idNumberMap, setIdNumberMap] = useState<Record<string, string>>({})
+  const [idTypeMap, setIdTypeMap] = useState<Record<string, string>>({})
 
   // Walk-in form
   const [rooms, setRooms] = useState<Room[]>([])
@@ -47,56 +51,57 @@ export default function CheckIn() {
     checkInDate: new Date().toISOString().slice(0, 10),
     checkOutDate: '', guestsCount: '1',
     paymentMethod: 'cash', advancePayment: '',
+    idType: 'id_card', idNumber: '',
   })
   const [submitting, setSubmitting] = useState(false)
 
   const [result, setResult] = useState<any>(null)
   const [error, setError] = useState('')
 
-  const fetchReserved = async () => {
-    setLoadingReserved(true)
+  const fetchApproved = async () => {
+    setLoadingApproved(true)
     try {
-      const res = await API.get('/bookings/')
-      const all = Array.isArray(res.data) ? res.data : (res.data.results || res.data.data || [])
-      setReservedBookings(all.filter((b: Booking) => b.status === 'confirmed' || b.status === 'pending'))
+      // Use dedicated endpoint — returns only approved reservations
+      const res = await API.get('/bookings/pending-checkins/')
+      const data = Array.isArray(res.data) ? res.data : (res.data.results || res.data.data || [])
+      setApprovedBookings(data)
     } catch {
-      setError('Failed to load reserved bookings.')
+      setError('Failed to load approved bookings.')
     } finally {
-      setLoadingReserved(false)
+      setLoadingApproved(false)
     }
   }
 
   const fetchAvailableRooms = async () => {
     try {
-      const res = await API.get('/rooms/')
-      const data = Array.isArray(res.data) ? res.data : (res.data.results || res.data.data || [])
-      setRooms(data.filter((r: Room) => r.status === 'available'))
+      const res = await API.get('/rooms/available/')
+      const data = Array.isArray(res.data) ? res.data : (res.data.available_rooms || res.data.results || res.data.data || [])
+      setRooms(data)
     } catch { /* silent */ }
   }
 
   useEffect(() => {
-    fetchReserved()
+    fetchApproved()
     fetchAvailableRooms()
   }, [])
 
-  const handleReservedCheckIn = async (booking: Booking) => {
+  const handleApprovedCheckIn = async (booking: Booking) => {
     setCheckingInId(booking.id)
     setError('')
     setResult(null)
     try {
       const advance = parseFloat(advancePayments[booking.id] || '0')
       const method = paymentMethodMap[booking.id] || 'cash'
+      const idNumber = idNumberMap[booking.id] || ''
+      const idType = idTypeMap[booking.id] || 'id_card'
       const payload: any = { payment_method: method, currency: 'USD' }
       if (advance > 0) payload.advance_payment = advance
+      if (idNumber) { payload.id_number = idNumber; payload.id_type = idType }
 
       const res = await API.post(`/bookings/${booking.id}/check-in/`, payload)
-
-      // Optimistically remove from list immediately so staff can't click twice
-      setReservedBookings(prev => prev.filter(b => b.id !== booking.id))
+      setApprovedBookings(prev => prev.filter(b => b.id !== booking.id))
       setResult(res.data)
-
-      // Then sync in background
-      fetchReserved()
+      fetchApproved()
       fetchAvailableRooms()
     } catch (err: any) {
       const msg = err.response?.data?.error || err.response?.data?.detail || 'Check-in failed.'
@@ -114,7 +119,7 @@ export default function CheckIn() {
     setError('')
     setResult(null)
     try {
-      // Step 1: Create booking
+      // Step 1: Create booking (status: pending)
       const bookingRes = await API.post('/bookings/', {
         room: formData.roomId,
         check_in_date: formData.checkInDate,
@@ -126,18 +131,23 @@ export default function CheckIn() {
       })
       const bookingId = bookingRes.data.id
 
-      // Step 2: Check in immediately
+      // Step 2: Approve immediately (walk-in = present at desk, no review needed)
+      await API.post(`/bookings/${bookingId}/approve/`)
+
+      // Step 3: Check in
       const payload: any = { payment_method: formData.paymentMethod, currency: 'USD' }
       if (formData.advancePayment && parseFloat(formData.advancePayment) > 0) {
         payload.advance_payment = parseFloat(formData.advancePayment)
       }
+      if (formData.idNumber) { payload.id_number = formData.idNumber; payload.id_type = formData.idType }
+
       const checkinRes = await API.post(`/bookings/${bookingId}/check-in/`, payload)
       setResult(checkinRes.data)
-
       setFormData({
         fullName: '', phone: '', email: '', roomId: '',
         checkInDate: new Date().toISOString().slice(0, 10),
         checkOutDate: '', guestsCount: '1', paymentMethod: 'cash', advancePayment: '',
+        idType: 'id_card', idNumber: '',
       })
       fetchAvailableRooms()
     } catch (err: any) {
@@ -153,7 +163,7 @@ export default function CheckIn() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-text-primary mb-1">Guest Check-In</h1>
-        <p className="text-sm text-text-secondary">Check in reserved guests or register a walk-in</p>
+        <p className="text-sm text-text-secondary">Check in approved reservations or register a walk-in</p>
       </div>
 
       {/* Success banner */}
@@ -183,35 +193,34 @@ export default function CheckIn() {
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border">
-        {(['reserved', 'walkin'] as const).map(t => (
+        {(['approved', 'walkin'] as const).map(t => (
           <button key={t} onClick={() => { setTab(t); setResult(null); setError('') }}
             className={`px-6 py-2.5 text-sm font-semibold capitalize rounded-t-lg transition-colors
               ${tab === t ? 'bg-white border border-b-white border-border text-primary -mb-px' : 'text-text-secondary hover:text-text-primary'}`}>
-            {t === 'reserved' ? `Reserved Bookings (${reservedBookings.length})` : 'Walk-In'}
+            {t === 'approved' ? `Approved Reservations (${approvedBookings.length})` : 'Walk-In'}
           </button>
         ))}
       </div>
 
-      {/* Reserved Bookings Tab */}
-      {tab === 'reserved' && (
+      {/* Approved Reservations Tab */}
+      {tab === 'approved' && (
         <div className="space-y-4">
-          {loadingReserved ? (
-            <p className="text-sm text-text-secondary py-8 text-center">Loading reserved bookings...</p>
-          ) : reservedBookings.length === 0 ? (
+          {loadingApproved ? (
+            <p className="text-sm text-text-secondary py-8 text-center">Loading approved reservations...</p>
+          ) : approvedBookings.length === 0 ? (
             <div className="text-center py-16 rounded-xl border border-border bg-white">
-              <p className="text-text-secondary font-medium">No pending reservations</p>
-              <p className="text-sm text-text-secondary mt-1">All caught up! Switch to Walk-In to check in a new guest.</p>
+              <p className="text-text-secondary font-medium">No approved reservations pending check-in</p>
+              <p className="text-sm text-text-secondary mt-1">Approve reservations first, or use Walk-In for guests arriving without a reservation.</p>
             </div>
           ) : (
-            reservedBookings.map(booking => (
+            approvedBookings.map(booking => (
               <div key={booking.id} className="rounded-xl border border-border bg-white p-5">
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="text-base font-bold text-text-primary">{booking.guestInfo?.name || '—'}</span>
-                      <span className={`px-2 py-0.5 text-xs font-semibold rounded-full
-                        ${booking.status === 'confirmed' ? 'bg-blue-100 text-blue-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                        {booking.status}
+                      <span className="px-2 py-0.5 text-xs font-semibold rounded-full bg-green-100 text-green-700">
+                        Approved
                       </span>
                     </div>
                     <p className="text-sm text-text-secondary">{booking.guestInfo?.email} &nbsp;·&nbsp; {booking.guestInfo?.phone}</p>
@@ -220,14 +229,29 @@ export default function CheckIn() {
                       {booking.roomDetails?.roomTypeDetails && ` — ${booking.roomDetails.roomTypeDetails.name}`}
                     </p>
                     <p className="text-sm text-text-secondary">
-                      {booking.checkInDate} → {booking.checkOutDate} &nbsp;·&nbsp;
-                      Ref: <span className="font-mono text-primary">{booking.bookingReference}</span>
+                      Expected: <strong>{booking.checkInDate}</strong> → <strong>{booking.checkOutDate}</strong>
+                      &nbsp;·&nbsp; Ref: <span className="font-mono text-primary">{booking.bookingReference}</span>
                     </p>
-                    <p className="text-sm font-semibold text-text-primary">Total: ${booking.totalAmount}</p>
                   </div>
 
-                  {/* Advance payment + check-in */}
-                  <div className="flex flex-col gap-2 min-w-[220px]">
+                  {/* ID + advance payment + check-in */}
+                  <div className="flex flex-col gap-2 min-w-[240px]">
+                    <div className="flex gap-2">
+                      <select
+                        value={idTypeMap[booking.id] || 'id_card'}
+                        onChange={e => setIdTypeMap(prev => ({ ...prev, [booking.id]: e.target.value }))}
+                        className="px-2 py-2 border border-border rounded-lg text-xs focus:outline-none focus:border-primary flex-shrink-0">
+                        <option value="id_card">ID Card</option>
+                        <option value="passport">Passport</option>
+                      </select>
+                      <input
+                        type="text"
+                        placeholder="ID / Passport number"
+                        value={idNumberMap[booking.id] || ''}
+                        onChange={e => setIdNumberMap(prev => ({ ...prev, [booking.id]: e.target.value }))}
+                        className="flex-1 px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary"
+                      />
+                    </div>
                     <select
                       value={paymentMethodMap[booking.id] || 'cash'}
                       onChange={e => setPaymentMethodMap(prev => ({ ...prev, [booking.id]: e.target.value }))}
@@ -242,7 +266,7 @@ export default function CheckIn() {
                       className="px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary"
                     />
                     <button
-                      onClick={() => handleReservedCheckIn(booking)}
+                      onClick={() => handleApprovedCheckIn(booking)}
                       disabled={checkingInId === booking.id}
                       className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-semibold hover:opacity-90 disabled:opacity-50">
                       {checkingInId === booking.id ? 'Checking in...' : 'Check In'}
@@ -295,6 +319,19 @@ export default function CheckIn() {
               <Input label="Advance Payment" type="number" value={formData.advancePayment}
                 onChange={e => setFormData({ ...formData, advancePayment: e.target.value })}
                 placeholder="0.00" />
+              {/* ID collection at actual arrival */}
+              <div>
+                <label className="block text-sm font-medium text-text-primary mb-1">ID Type</label>
+                <select value={formData.idType}
+                  onChange={e => setFormData({ ...formData, idType: e.target.value })}
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary">
+                  <option value="id_card">ID Card</option>
+                  <option value="passport">Passport</option>
+                </select>
+              </div>
+              <Input label="ID / Passport Number" type="text" value={formData.idNumber}
+                onChange={e => setFormData({ ...formData, idNumber: e.target.value })}
+                placeholder="Enter ID or passport number" />
             </div>
 
             <div className="flex gap-4 pt-4">
@@ -310,6 +347,7 @@ export default function CheckIn() {
                       fullName: '', phone: '', email: '', roomId: '',
                       checkInDate: new Date().toISOString().slice(0, 10),
                       checkOutDate: '', guestsCount: '1', paymentMethod: 'cash', advancePayment: '',
+                      idType: 'id_card', idNumber: '',
                     })
                     setError('')
                   }}>

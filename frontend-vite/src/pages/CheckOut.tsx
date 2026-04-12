@@ -20,19 +20,19 @@ export default function CheckOut() {
     setInvoice(null)
     setError('')
     try {
+      // Use dedicated endpoint — returns only checked-in guests
       const [bookingsRes, servicesRes] = await Promise.all([
-        API.get('/bookings/'),
+        API.get('/bookings/active-stays/'),
         API.get('/services/'),
       ])
       const bookings = Array.isArray(bookingsRes.data) ? bookingsRes.data : (bookingsRes.data.results || bookingsRes.data.data || [])
       const found = bookings.find((b: any) =>
-        b.status === 'checked_in' && b.roomDetails?.roomNumber === roomNumber.trim()
+        b.roomDetails?.roomNumber === roomNumber.trim()
       )
       if (!found) {
-        setError(`No active check-in found for Room ${roomNumber}.`)
+        setError(`No active check-in found for Room ${roomNumber}. Make sure the guest is checked in.`)
       } else {
         setBooking(found)
-        // Get all service requests tied to this booking
         const allServices = Array.isArray(servicesRes.data) ? servicesRes.data : (servicesRes.data.results || servicesRes.data.data || [])
         const bookingServices = allServices.filter((s: any) =>
           s.bookingId === found.id || s.booking === found.id || s.room === found.room

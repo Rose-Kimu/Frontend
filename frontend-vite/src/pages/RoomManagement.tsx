@@ -8,7 +8,6 @@ interface Room {
   id: string
   roomNumber: string
   status: string
-  isActive: boolean
   floor: string
   roomTypeDetails: {
     id: string
@@ -28,19 +27,15 @@ interface RoomType {
 }
 
 const STATUS_DISPLAY: Record<string, string> = {
-  available: 'Available',
-  occupied: 'Occupied',
-  reserved: 'Reserved',
-  under_cleaning: 'Under Cleaning',
+  active: 'Active',
   under_maintenance: 'Under Maintenance',
+  inactive: 'Inactive',
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  available: 'bg-green-100 text-green-800',
-  occupied: 'bg-blue-100 text-blue-800',
-  reserved: 'bg-yellow-100 text-yellow-800',
-  under_cleaning: 'bg-orange-100 text-orange-800',
+  active: 'bg-green-100 text-green-800',
   under_maintenance: 'bg-red-100 text-red-800',
+  inactive: 'bg-gray-100 text-gray-600',
 }
 
 export default function RoomManagement() {
@@ -59,8 +54,7 @@ export default function RoomManagement() {
     roomNumber: '',
     roomType: '',
     floor: '',
-    status: 'available',
-    isActive: true,
+    status: 'active',
   })
 
   // Add Room Type modal state
@@ -109,11 +103,10 @@ export default function RoomManagement() {
         room_type: newRoom.roomType,
         floor: newRoom.floor,
         status: newRoom.status,
-        is_active: newRoom.isActive,
       })
       setRooms(prev => [...prev, res.data])
       setShowAddModal(false)
-      setNewRoom({ roomNumber: '', roomType: '', floor: '', status: 'available', isActive: true })
+      setNewRoom({ roomNumber: '', roomType: '', floor: '', status: 'active' })
     } catch (err: any) {
       const msg = err.response?.data?.room_number?.[0]
         || err.response?.data?.detail
@@ -387,16 +380,6 @@ export default function RoomManagement() {
                     <option key={val} value={val}>{label}</option>
                   ))}
                 </select>
-              </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  id="isActive"
-                  checked={newRoom.isActive}
-                  onChange={e => setNewRoom(p => ({ ...p, isActive: e.target.checked }))}
-                  className="w-4 h-4"
-                />
-                <label htmlFor="isActive" className="text-sm font-semibold text-text-primary">Active (visible to guests)</label>
               </div>
               {formError && (
                 <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{formError}</p>
